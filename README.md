@@ -33,6 +33,25 @@ O arquivo `frontend/.env.example` documenta `SOCIALTRADE_API_URL=http://127.0.0.
 
 O FastAPI na porta **8000** é somente o backend da aplicação; ele não serve mais a interface web antiga. A porta **3000** é a única interface do SocialTrade. Acesse a API em `/docs` apenas para documentação técnica. Detalhes de arquitetura, rotas e decisões visuais estão em [docs/frontend.md](docs/frontend.md).
 
+## Executar com Docker
+
+O `docker-compose.yml` sobe PostgreSQL 17, a API (com migrações Alembic aplicadas na inicialização) e o front-end, usando a Solana Devnet por padrão. As senhas do arquivo servem apenas para uso local.
+
+```sh
+docker compose up --build -d
+docker compose run --rm api python -m app.seed --environment development
+```
+
+A interface fica em `http://127.0.0.1:3000` e a API em `http://127.0.0.1:8000`. Variáveis como `SOCIALTRADE_SOLANA_CLUSTER`, `SOCIALTRADE_SOLANA_RPC_URL` e `SOCIALTRADE_SOLANA_WALLET_ADDRESS` podem ser definidas no ambiente do shell antes de subir os serviços.
+
+A validação completa (`npm run test:all`) roda num contêiner com Python 3.12, Node.js 24 e o Chromium do Playwright fixado no projeto, usando o banco `socialtrade_test` do serviço `db`:
+
+```sh
+docker compose --profile tests run --rm tests
+```
+
+Em redes com proxy TLS corporativo, construa as imagens passando o certificado como secret de build: `docker build --secret id=ca_bundle,src=<certificado.pem> ...`. O certificado não fica gravado nas imagens.
+
 ## Funcionalidades e limites
 
 - Descoberta pública de projetos, suas causas, localização, objetivos e resultados informados.

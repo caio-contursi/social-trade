@@ -1,0 +1,70 @@
+# Ambiente local completo: PostgreSQL 17, API e front-end, na Solana Devnet por padrão.
+#   docker compose up --build -d                 # aplicação em http://127.0.0.1:3000
+#   docker compose run --rm api python -m app.seed --environment development
+#   docker compose --profile tests run --rm tests  # validação completa (test:all)
+# As credenciais abaixo são apenas locais; não use este arquivo em produção.
+name: socialtrade
+
+x-database-password: &db-password socialtrade-local-only
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: socialtrade
+      POSTGRES_PASSWORD: *db-password
+      POSTGRES_DB: socialtrade
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U socialtrade -d socialtrade"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: socialtrade-api:local
+    environment:
+      SOCIALTRADE_DATABASE_URL: postgresql+psycopg://socialtrade:socialtrade-local-only@db:5432/socialtrade
+      SOCIALTRADE_TOKEN_SECRET: ${SOCIALTRADE_TOKEN_SECRET:-docker-local-secret-change-before-deploy}
+      SOCIALTRADE_DEMO_USERS: ${SOCIALTRADE_DEMO_USERS:-true}
+      SOCIALTRADE_SOLANA_CLUSTER: ${SOCIALTRADE_SOLANA_CLUSTER:-devnet}
+      SOCIALTRADE_SOLANA_RPC_URL: ${SOCIALTRADE_SOLANA_RPC_URL:-}
+      SOCIALTRADE_SOLANA_WALLET_ADDRESS: ${SOCIALTRADE_SOLANA_WALLET_ADDRESS:-4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        SOCIALTRADE_API_URL: http://api:8000
+    image: socialtrade-frontend:local
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  tests:
+    profiles: ["tests"]
+    build:
+      context: .
+      dockerfile: docker/tests.Dockerfile
+    image: socialtrade-tests:local
+    environment:
+      SOCIALTRADE_TEST_DATABASE_URL: postgresql+psycopg://socialtrade:socialtrade-local-only@db:5432/socialtrade_test
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
