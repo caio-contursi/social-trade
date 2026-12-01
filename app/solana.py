@@ -6,7 +6,7 @@ from decimal import Decimal
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from app.config import SOLANA_RPC_URL, SOLANA_WALLET_ADDRESS
+from app.config import SOLANA_CLUSTER, SOLANA_RPC_URL, SOLANA_WALLET_ADDRESS
 
 
 BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -113,5 +113,5 @@ def payment_intent_view(row: dict) -> dict:
         "reference": row["reference"], "recipient_address": SOLANA_WALLET_ADDRESS,
         "payment_uri": f"solana:{SOLANA_WALLET_ADDRESS}?{query}", "status": row["status"],
         "transaction_signature": row["transaction_signature"],
-        "expires_at": None,
+        "expires_at": None, "cluster": SOLANA_CLUSTER,
     }

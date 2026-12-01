@@ -32,6 +32,7 @@ def pytest_configure(config):
         "SOCIALTRADE_DATABASE_URL": test_url,
         "SOCIALTRADE_DATABASE_SCHEMA": config._socialtrade_schema,
         "SOCIALTRADE_DEMO_USERS": "false",
+        "SOCIALTRADE_SOLANA_CLUSTER": "devnet", "SOCIALTRADE_SOLANA_RPC_URL": "",
         "SOCIALTRADE_TOKEN_SECRET": "isolated-pytest-secret-not-a-production-key",
         "PYTHON_DOTENV_DISABLED": "1", "PYTHONDONTWRITEBYTECODE": "1",
     })

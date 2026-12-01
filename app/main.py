@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.auth import current_user, moderator
 from app.catalog import ROLE_LABELS, get_catalog_codes, load_catalog
-from app.config import DEMO_USERS_ENABLED, SOLANA_WALLET_ADDRESS
+from app.config import DEMO_USERS_ENABLED, SOLANA_CLUSTER, SOLANA_WALLET_ADDRESS
 from app.database import connect, transaction
 from app.models import (
     announcements as announcement_table, donations, organization_areas, organization_services,
@@ -432,7 +432,7 @@ def get_solana_quote(user=Depends(current_user)):
     if user["account_type"] not in {"donor", "person"}:
         raise HTTPException(status_code=403, detail="Somente doadores podem consultar a cotação de pagamento.")
     try:
-        return sol_brl_quote()
+        return {**sol_brl_quote(), "cluster": SOLANA_CLUSTER}
     except QuoteUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
