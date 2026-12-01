@@ -386,7 +386,8 @@ html {
   min-width: 0;
 }
 
-html[data-exploring-projects="true"] .landing-details {
+html[data-exploring-projects="true"] .landing-details,
+.discovery-viewport[data-exploring="true"] + .landing-details {
   height: 0;
   overflow: hidden;
   opacity: 0;
@@ -706,7 +707,8 @@ html[data-exploring-projects="true"] .landing-details {
     transition-duration: 0.01ms !important;
   }
   .landing-details,
-  html[data-exploring-projects="true"] .landing-details {
+  html[data-exploring-projects="true"] .landing-details,
+  .discovery-viewport[data-exploring="true"] + .landing-details {
     transition-duration: 0.01ms !important;
   }
   .route-transition-spinner {

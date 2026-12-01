@@ -13,11 +13,17 @@ import { CauseQuiz } from "@/components/cause-quiz";
 export function DiscoveryLanding({
   projects,
   error,
+  initialExploring = false,
 }: {
   projects: Project[];
   error: boolean;
+  /**
+   * Abre a descoberta já na renderização do servidor quando a URL pede
+   * `?explorar=projetos`, sem esperar a hidratação para exibir os projetos.
+   */
+  initialExploring?: boolean;
 }) {
-  const [exploring, setExploring] = useState(false);
+  const [exploring, setExploring] = useState(initialExploring);
   const previousExploring = useRef(exploring);
   useEffect(() => {
     if (window.location.hash === "#projetos" || new URLSearchParams(window.location.search).get("explorar") === "projetos") {

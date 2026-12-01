@@ -26,13 +26,17 @@ const future = [
   "Prestação de contas ampliada dos projetos",
 ];
 
-export default async function HomePage() {
-  const { projects, error } = await publicProjects();
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ explorar?: string | string[] }>;
+}) {
+  const [{ projects, error }, { explorar }] = await Promise.all([publicProjects(), searchParams]);
   return (
     <>
       <SiteHeader />
       <main id="conteudo">
-        <DiscoveryLanding projects={projects} error={error} />
+        <DiscoveryLanding projects={projects} error={error} initialExploring={explorar === "projetos"} />
         <div className="landing-details">
           <section id="quem-somos" className="page-container py-4 sm:py-4" aria-labelledby="about-title">
             <div className="ink-panel relative overflow-hidden rounded-[2rem] px-6 py-8 sm:px-12 sm:py-8">
