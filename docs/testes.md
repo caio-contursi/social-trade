@@ -71,7 +71,7 @@ Execute os comandos abaixo dentro de `frontend/`:
 
 O comando `test:unit` também está disponível como sinônimo de `npm test`. Os testes do frontend cobrem os contratos HTTP, os formulários de acesso e validação e o ciclo da sessão, incluindo respostas atrasadas, expiração e troca de conta.
 
-A cobertura do Vitest está delimitada a módulos críticos selecionados, incluindo documentos e datas, além de `src/lib/api.ts`, `src/components/auth-provider.tsx`, `src/components/auth/validation.ts` e `src/components/auth/login-form.tsx`. Ela não representa a cobertura de todas as páginas e componentes da interface.
+A cobertura do Vitest está delimitada a módulos críticos selecionados, incluindo documentos e datas, além de `src/lib/api.ts`, `src/components/auth-provider.tsx`, `src/components/auth/validation.ts`, `src/components/auth/login-form.tsx` e `src/lib/donations.ts` (conversão SOL/BRL, valores e rede Solana). Ela não representa a cobertura de todas as páginas e componentes da interface.
 
 ## Fluxos no navegador e isolamento
 
@@ -114,11 +114,11 @@ O workflow `.github/workflows/testes.yml` roda em pushes e pull requests:
 - TypeScript e Vitest com Node.js 24 no Ubuntu.
 - Build e Playwright com Chromium e PostgreSQL 17 no Ubuntu.
 
-Execuções anteriores da mesma referência são canceladas quando uma nova começa. A integração contínua possui permissão de leitura do repositório e preserva relatórios por 14 dias, inclusive quando um teste falha. O banco efêmero da CI não usa credenciais de produção. Pagamentos e Solana não são acessados.
+Execuções anteriores da mesma referência são canceladas quando uma nova começa. A integração contínua possui permissão de leitura do repositório e preserva relatórios por 14 dias, inclusive quando um teste falha. O banco efêmero da CI não usa credenciais de produção. Pagamentos reais não são acessados. A API do E2E é configurada para a Solana Devnet, e as consultas à RPC e à cotação são simuladas nos testes.
 
 ## Limites atuais
 
-O fluxo Pix direto é coberto por testes automatizados para empresas e pessoas físicas, incluindo registro, E2E informado, confirmação pelo projeto e recibo privado. Os testes usam dados sintéticos e não fazem transferências. PSP, conciliação bancária, cartão, registro na Solana e prestação de contas ampliada não são validados por esta suíte; testes dessas integrações devem acompanhar sua implementação, usando provedores e ambientes de teste apropriados.
+O fluxo Pix direto é coberto por testes automatizados para empresas e pessoas físicas, incluindo registro, E2E informado, confirmação pelo projeto e recibo privado. Os testes usam dados sintéticos e não fazem transferências. O fluxo Solana Pay é coberto com RPC e cotação simuladas: seleção e validação do cluster, conciliação, cancelamento, rótulos de rede e link do Explorer. Nenhuma transação real na devnet é enviada pela suíte. PSP, conciliação bancária, cartão e prestação de contas ampliada não são validados por esta suíte; testes dessas integrações devem acompanhar sua implementação, usando provedores e ambientes de teste apropriados.
 
 ## Execução e diagnóstico no Windows
 

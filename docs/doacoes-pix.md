@@ -14,16 +14,38 @@ Uma pessoa moderadora confere, fora do sistema, os dados cadastrais do projeto e
 
 A modalidade Solana Pay usa a carteira pública `4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry`, configurável por `SOCIALTRADE_SOLANA_WALLET_ADDRESS`. O doador escolhe um valor de 0,0001 a 100 SOL e o backend cria uma intenção com uma referência Base58 aleatória, vinculada à conta autenticada e ao projeto ou causa escolhidos. O QR contém destinatário, valor e referência. A referência precisa acompanhar a transação para a conciliação automática; transferir manualmente apenas para o endereço copiado pode receber SOL, mas não identifica a intenção.
 
+### Rede: devnet e mainnet
+
+`SOCIALTRADE_SOLANA_CLUSTER` escolhe a rede: `devnet` (padrão) ou `mainnet-beta`. Sem `SOCIALTRADE_SOLANA_RPC_URL`, a API usa a RPC pública oficial do cluster (`https://api.devnet.solana.com` ou `https://api.mainnet.solana.com`). A API recusa iniciar com um cluster desconhecido, com uma URL que não seja `https://` (exceto `http://` em `localhost`/`127.0.0.1`) ou com uma RPC cujo endereço indique outra rede, por exemplo `devnet` com uma URL de `mainnet`. Uma instalação antiga que só definia a RPC da mainnet passa a falhar no início até receber `SOCIALTRADE_SOLANA_CLUSTER=mainnet-beta`: receber SOL real exige uma escolha explícita.
+
+As respostas da cotação e das intenções incluem o campo `cluster`. A interface usa esse valor para:
+
+- mostrar, na devnet, o aviso "Devnet" no formulário e o alerta do modal informando que o SOL de teste não tem valor e que transferências pela Mainnet não serão reconhecidas;
+- nomear a rede na confirmação ("Pagamento confirmado na rede Solana Devnet");
+- abrir a transação no Solana Explorer com `?cluster=devnet`.
+
+Um valor de cluster ausente ou desconhecido é tratado como devnet pela interface, nunca como mainnet. A URI Solana Pay não informa a rede: é a carteira que decide em qual cluster assina. Por isso, a carteira de quem testa precisa estar na Devnet.
+
+Para testar manualmente na devnet:
+
+1. Use uma carteira exclusiva de testes em `SOCIALTRADE_SOLANA_WALLET_ADDRESS`, por exemplo criada com `solana-keygen new`. Não reutilize a chave de uma carteira com fundos reais.
+2. Obtenha SOL de teste para a carteira que vai pagar, pelo [faucet oficial](https://faucet.solana.com) ou com `solana airdrop 1 <ENDEREÇO> --url devnet`.
+3. Na Phantom do celular, ative o modo de testes nas configurações de desenvolvedor e escolha Solana Devnet.
+4. Gere o QR na tela de doações, escaneie com a carteira e acompanhe a confirmação. O link do Explorer abre a transação na devnet.
+
+A cotação SOL/BRL continua vindo do mercado (mainnet) e, na devnet, serve apenas de referência para os campos em reais.
+
 Enquanto o QR está aberto, a interface consulta `POST /api/solana-payments/intents/{id}/verify` a cada dois segundos. O backend pesquisa transações que incluam a referência, consulta a transação na RPC e só marca `confirmed` quando a assinatura está confirmada, a transação não falhou, a referência consta na transação e existe uma transferência nativa de SOL ao destinatário configurado com o valor exato. O QR e o pedido não expiram automaticamente; o acompanhamento termina quando há confirmação ou cancelamento pelo usuário. A assinatura confirmada fica disponível para consulta no Solana Explorer. Se a RPC estiver indisponível, a interface mantém o estado pendente e tenta novamente; uma falha de consulta nunca confirma pagamento.
 
 Rotas autenticadas:
 
 | Método e rota | Acesso | Efeito |
 | --- | --- | --- |
-| `POST /api/solana-payments/intents` | Empresa doadora ou pessoa física | Cria uma intenção SOL e retorna QR/URI Solana Pay com referência única. |
+| `GET /api/solana-payments/quote` | Empresa doadora ou pessoa física | Retorna a cotação SOL/BRL indicativa e o `cluster` ativo. |
+| `POST /api/solana-payments/intents` | Empresa doadora ou pessoa física | Cria uma intenção SOL e retorna QR/URI Solana Pay com referência única e o `cluster` ativo. |
 | `POST /api/solana-payments/intents/{id}/verify` | Pessoa/empresa que criou a intenção | Consulta a RPC e retorna `pending`, `confirmed` ou `cancelled` (pedidos legados podem permanecer `expired`); confirmação e assinatura ficam persistidas. |
 
-Configure `SOCIALTRADE_SOLANA_RPC_URL`. O exemplo usa a RPC pública oficial para desenvolvimento e validação de baixo volume. A Solana informa que endpoints públicos têm limites de uso e não oferecem SLA para pagamentos em produção; configure uma RPC contratada com disponibilidade e limites adequados antes de publicar. As migrações Alembic até `20261028_0005` precisam ser aplicadas antes de iniciar a API.
+Configure `SOCIALTRADE_SOLANA_CLUSTER` e, se necessário, `SOCIALTRADE_SOLANA_RPC_URL`. As RPCs públicas oficiais servem para desenvolvimento e validação de baixo volume. A Solana informa que endpoints públicos têm limites de uso e não oferecem SLA para pagamentos em produção; configure uma RPC contratada com disponibilidade e limites adequados antes de publicar. As migrações Alembic até `20261028_0005` precisam ser aplicadas antes de iniciar a API.
 
 O projeto ou causa escolhido fica registrado como intenção de destinação. O SOL entra na carteira da SocialTrade e não há distribuição automática, conversão nem recibo fiscal nesta integração. O status confirmado comprova que uma transação correspondente foi observada na Solana, não que já houve repasse ao projeto.
 
@@ -31,7 +53,7 @@ O projeto ou causa escolhido fica registrado como intenção de destinação. O 
 
 O endpoint autenticado `GET /api/solana-payments/quote` consulta o preço SOL/BRL no [CoinGecko](https://docs.coingecko.com/reference/simple-price), com cache de 60 segundos por processo e rejeição de dados com mais de cinco minutos. Sem cotação válida, a interface bloqueia a geração do QR e oferece atualização. Não há preço fixo inventado nem compra de SOL em reais: o preço é uma estimativa de mercado, sem taxas da rede.
 
-Os campos BRL e SOL são editáveis, e o equivalente é calculado localmente a cada digitação. Ao partir de reais, o SOL é arredondado para nove casas decimais (lamports); o QR usa exatamente esse valor e os campos ficam bloqueados durante a cobrança. Valores inteiros de SOL preservam seus zeros no URI (10 SOL gera `amount=10`, nunca `amount=1`). O aviso de rede é exibido somente dentro do modal, em três frases: somente SOL nativo na Solana Mainnet; envio por outra rede pode causar perda permanente.
+Os campos BRL e SOL são editáveis, e o equivalente é calculado localmente a cada digitação. Ao partir de reais, o SOL é arredondado para nove casas decimais (lamports); o QR usa exatamente esse valor e os campos ficam bloqueados durante a cobrança. Valores inteiros de SOL preservam seus zeros no URI (10 SOL gera `amount=10`, nunca `amount=1`). O aviso de rede é exibido somente dentro do modal e nomeia o cluster ativo. Na mainnet, informa que o envio por outra rede pode causar perda permanente. Na devnet, orienta a usar apenas SOL de teste e a não enviar SOL real.
 
 ## Estados
 
