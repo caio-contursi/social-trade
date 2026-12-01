@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/ui/validated-form";
-import { convertDonationCurrency, fetchDonationReceipt, parseDonationAmount, parseSolAmount } from "@/lib/donations";
+import { convertDonationCurrency, fetchDonationReceipt, normalizeSolanaCluster, parseDonationAmount, parseSolAmount, solanaClusterLabel, solanaExplorerTransactionUrl, type SolanaCluster } from "@/lib/donations";
 import { areaLabels, formatDate } from "@/lib/catalog";
 import type { Donation, Project } from "@/lib/types";
 import {
@@ -55,6 +55,7 @@ interface SolanaPaymentIntent {
   status: "pending" | "confirmed" | "expired" | "cancelled";
   transaction_signature: string | null;
   expires_at: string | null;
+  cluster?: string;
 }
 
 interface SolQuote {
@@ -62,6 +63,7 @@ interface SolQuote {
   updated_at: number;
   expires_at: number;
   source: string;
+  cluster?: string;
 }
 
 type SessionRequest = <T,>(path: string, options?: RequestInit) => Promise<T>;
@@ -278,6 +280,8 @@ function SolWalletCard({ request, target, projectId, causeCode, onMissingProject
   const brlAmount = entry.currency === "BRL" && (!intent || intent.status === "expired") ? entry.value : convertDonationCurrency(amount, "SOL", rate);
   const amountLamports = parseSolAmount(amount);
   const quoteFresh = Boolean(quote && quote.expires_at * 1000 > Date.now());
+  const reportedCluster = intent?.cluster ?? quote?.cluster;
+  const cluster = normalizeSolanaCluster(reportedCluster);
 
   useEffect(() => {
     if (intent && intent.status !== "expired" && quote) return;
@@ -422,6 +426,7 @@ function SolWalletCard({ request, target, projectId, causeCode, onMissingProject
           {creating ? <><LoaderCircle className="size-4 animate-spin" />Preparando QR…</> : "Visualizar QR Code"}
         </PaymentQrTrigger>
       </div>
+      {reportedCluster !== undefined && cluster === "devnet" && <SolDevnetNotice />}
       {createError && <p role="alert" className="mt-3 text-sm text-destructive">{createError}</p>}
       <Dialog open={open && Boolean(intent)} onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
@@ -441,17 +446,17 @@ function SolWalletCard({ request, target, projectId, causeCode, onMissingProject
           </DialogHeader>
           {intent?.status === "confirmed" ? (
             <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4" role="status" data-testid="sol-payment-confirmed">
-              <div className="flex items-center gap-2 font-semibold text-primary"><CheckCircle2 className="size-5" />Pagamento confirmado na rede Solana</div>
+              <div className="flex items-center gap-2 font-semibold text-primary"><CheckCircle2 className="size-5" />Pagamento confirmado na rede Solana {solanaClusterLabel(cluster)}</div>
               <p className="text-sm">Valor: <strong>{(intent.amount_lamports / 1_000_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 9 })} SOL</strong></p>
               {intent.transaction_signature && <p className="break-all text-xs text-muted-foreground">Assinatura: <code>{intent.transaction_signature}</code></p>}
-              {intent.transaction_signature && <a className="text-sm font-medium text-primary underline underline-offset-4" href={`https://explorer.solana.com/tx/${intent.transaction_signature}`} target="_blank" rel="noreferrer">Ver transação no Solana Explorer</a>}
+              {intent.transaction_signature && <a className="text-sm font-medium text-primary underline underline-offset-4" href={solanaExplorerTransactionUrl(intent.transaction_signature, cluster)} target="_blank" rel="noreferrer">Ver transação no Solana Explorer</a>}
               <p className="text-xs leading-relaxed text-muted-foreground">O pagamento foi recebido pela carteira SocialTrade. A categoria ou projeto escolhido registra sua intenção de destinação; não representa repasse automático.</p>
             </div>
           ) : intent?.status === "expired" ? (
             <Button type="button" onClick={() => { setIntent(null); setOpen(false); window.sessionStorage.removeItem("socialtrade_solana_payment_intent_id"); }}>Fechar e gerar outro QR</Button>
           ) : (
             <>
-              <SolNetworkWarning />
+              <SolNetworkWarning cluster={cluster} />
               <div className="mx-auto rounded-xl bg-white p-3 shadow-sm" data-testid="solana-pay-qr" data-payment-uri={intent!.payment_uri}>
                 <QRCodeSVG value={intent!.payment_uri} size={220} level="M" title="QR code de pagamento SocialTrade em SOL via Solana Pay" />
               </div>
@@ -477,8 +482,24 @@ function SolWalletCard({ request, target, projectId, causeCode, onMissingProject
   );
 }
 
-function SolNetworkWarning() {
-  return <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm leading-relaxed text-foreground"><strong>ATENÇÃO! Transação somente na rede Solana.</strong> Utilização de outra rede pode causar perda permanente do valor.</p>;
+function SolNetworkWarning({ cluster }: { cluster: SolanaCluster }) {
+  return (
+    <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm leading-relaxed text-foreground" data-testid="sol-network-warning" data-cluster={cluster}>
+      <strong>ATENÇÃO! Transação somente na rede Solana {solanaClusterLabel(cluster)}.</strong>{" "}
+      {cluster === "devnet"
+        ? "Ambiente de testes: configure a carteira na Devnet e use apenas SOL de teste, sem valor. Não envie SOL real: transferências feitas pela Mainnet não serão reconhecidas."
+        : "Utilização de outra rede pode causar perda permanente do valor."}
+    </p>
+  );
+}
+
+function SolDevnetNotice() {
+  return (
+    <p role="note" data-testid="solana-devnet-notice" className="mt-3 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs leading-relaxed text-foreground">
+      <Badge variant="outline" className="mr-2 align-middle">Devnet</Badge>
+      Pagamentos de teste na Solana Devnet: o SOL usado não tem valor. O valor em reais usa a cotação de mercado só como referência.
+    </p>
+  );
 }
 
 const paymentMethods = [

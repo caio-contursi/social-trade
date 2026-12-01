@@ -440,7 +440,7 @@ test("links de projetos abrem os destinos no início sem herdar a rolagem anteri
 
 test("a tela de doações confirma SOL e apresenta prévia Pix sem receber transferências ainda", async ({ page }) => {
   await login(page, "12345678000195", "donor", "SocialTrade123!");
-  await page.route("**/api/solana-payments/quote", async (route) => route.fulfill({ json: { brl_per_sol: "500", updated_at: Math.floor(Date.now() / 1000), expires_at: Math.floor(Date.now() / 1000) + 300, source: "CoinGecko" } }));
+  await page.route("**/api/solana-payments/quote", async (route) => route.fulfill({ json: { brl_per_sol: "500", updated_at: Math.floor(Date.now() / 1000), expires_at: Math.floor(Date.now() / 1000) + 300, source: "CoinGecko", cluster: "devnet" } }));
   let pixPostCount = 0;
   let solanaIntentCounter = 40;
   await page.route("**/api/solana-payments/intents", async (route) => {
@@ -453,7 +453,7 @@ test("a tela de doações confirma SOL e apresenta prévia Pix sem receber trans
       id: intentId, target: "project", project_id: 1, cause_code: "education", amount_lamports: 50_000_000,
       reference, recipient_address: recipient,
       payment_uri: `solana:${recipient}?amount=0.05&reference=${reference}&label=SocialTrade&message=Doacao%20SocialTrade`,
-      status: "pending", transaction_signature: null, expires_at: new Date(Date.now() + 600_000).toISOString(),
+      status: "pending", transaction_signature: null, expires_at: new Date(Date.now() + 600_000).toISOString(), cluster: "devnet",
     } });
   });
   await page.route("**/api/solana-payments/intents/*/verify", async (route) => {
@@ -464,7 +464,7 @@ test("a tela de doações confirma SOL e apresenta prévia Pix sem receber trans
       amount_lamports: 50_000_000, reference: "11111111111111111111111111111111",
       recipient_address: "4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry",
       payment_uri: "solana:4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry?amount=0.05&reference=11111111111111111111111111111111&label=SocialTrade&message=Doacao%20SocialTrade",
-      status: "confirmed", transaction_signature: "5yM4signaturedeTeste", expires_at: new Date(Date.now() + 600_000).toISOString(),
+      status: "confirmed", transaction_signature: "5yM4signaturedeTeste", expires_at: new Date(Date.now() + 600_000).toISOString(), cluster: "devnet",
     } });
   });
   await page.route("**/api/donations", async (route) => {
@@ -476,6 +476,7 @@ test("a tela de doações confirma SOL e apresenta prévia Pix sem receber trans
   await expect(page.getByTestId("solana-pay-qr")).toHaveCount(0);
   await page.getByLabel("Projeto social").selectOption({ index: 1 });
   await page.getByRole("button", { name: /SOL · Solana Pay/ }).click();
+  await expect(page.getByTestId("solana-devnet-notice")).toContainText("o SOL usado não tem valor");
   await page.getByLabel("Valor da doação em reais", { exact: true }).fill("25,00");
   await expect(page.getByLabel("Valor da doação em SOL", { exact: true })).toHaveValue("0,05");
   await page.getByLabel("Valor da doação em SOL", { exact: true }).fill("0,1");
@@ -486,8 +487,9 @@ test("a tela de doações confirma SOL e apresenta prévia Pix sem receber trans
   const walletQr = page.getByTestId("solana-pay-qr");
   await expect(walletQr).toBeVisible();
   await expect(walletQr).toHaveAttribute("data-payment-uri", /^solana:4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry\?amount=0.05&reference=/);
-  await expect(page.getByTestId("sol-payment-confirmed")).toContainText("Pagamento confirmado na rede Solana");
+  await expect(page.getByTestId("sol-payment-confirmed")).toContainText("Pagamento confirmado na rede Solana Devnet");
   await expect(page.getByText("5yM4signaturedeTeste")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver transação no Solana Explorer" })).toHaveAttribute("href", "https://explorer.solana.com/tx/5yM4signaturedeTeste?cluster=devnet");
   await page.getByRole("button", { name: "Fechar", exact: true }).first().click();
   await page.getByRole("button", { name: /Pix · BRL/ }).click();
   await expect(page.getByTestId("solana-pay-qr")).toHaveCount(0);
@@ -550,9 +552,12 @@ test("pedido SOL não expira e pode ser cancelado para gerar outro QR ou escolhe
   await page.getByRole("button", { name: "Visualizar QR Code" }).click();
   latest = await (await firstResponse).json();
   expect(latest.expires_at).toBeNull();
+  expect(latest.cluster).toBe("devnet");
   await expect(page.getByText("O QR Code não expira.", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "Abrir em carteira compatível" })).toHaveCount(0);
-  await expect(page.getByText(/Utilização de outra rede pode causar perda permanente/)).toBeVisible();
+  await expect(page.getByTestId("sol-network-warning")).toHaveAttribute("data-cluster", "devnet");
+  await expect(page.getByTestId("sol-network-warning")).toContainText("ATENÇÃO! Transação somente na rede Solana Devnet.");
+  await expect(page.getByTestId("solana-devnet-notice")).toBeVisible();
   const copyAddress = page.getByRole("button", { name: "Copiar endereço da carteira Solana SocialTrade" });
   if (!isMobile) {
     await page.getByText(/ATENÇÃO! Transação somente na rede Solana/).hover();

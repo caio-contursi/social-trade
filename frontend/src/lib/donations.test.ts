@@ -5,7 +5,38 @@ import {
   parseDonationAmount,
   parseSolAmount,
   convertDonationCurrency,
+  normalizeSolanaCluster,
+  solanaClusterLabel,
+  solanaExplorerTransactionUrl,
 } from "./donations";
+
+describe("cluster Solana", () => {
+  it("só reconhece a mainnet quando a API a informa explicitamente", () => {
+    expect(normalizeSolanaCluster("mainnet-beta")).toBe("mainnet-beta");
+    for (const value of ["devnet", "mainnet", "Mainnet-Beta", "testnet", "", undefined, null, 1]) {
+      expect(normalizeSolanaCluster(value)).toBe("devnet");
+    }
+  });
+
+  it("nomeia o cluster para a interface", () => {
+    expect(solanaClusterLabel("devnet")).toBe("Devnet");
+    expect(solanaClusterLabel("mainnet-beta")).toBe("Mainnet");
+  });
+
+  it("aponta o Explorer para o cluster da transação", () => {
+    expect(solanaExplorerTransactionUrl("5yM4sig", "devnet")).toBe("https://explorer.solana.com/tx/5yM4sig?cluster=devnet");
+    expect(solanaExplorerTransactionUrl("5yM4sig", "mainnet-beta")).toBe("https://explorer.solana.com/tx/5yM4sig");
+  });
+
+  it("não permite que a assinatura altere o caminho ou a consulta do link", () => {
+    const url = new URL(solanaExplorerTransactionUrl("../address/x?cluster=mainnet-beta#a", "devnet"));
+    expect(url.origin).toBe("https://explorer.solana.com");
+    expect(url.pathname.startsWith("/tx/")).toBe(true);
+    expect(url.pathname.split("/")).toHaveLength(3);
+    expect([...url.searchParams.entries()]).toEqual([["cluster", "devnet"]]);
+    expect(url.hash).toBe("");
+  });
+});
 
 describe("conversão indicativa SOL/BRL", () => {
   it.each([

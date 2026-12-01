@@ -8,6 +8,7 @@ import { DonationsPage } from "./donations";
 
 let account: User;
 let solanaStatus: "pending" | "confirmed" | "cancelled";
+let solanaCluster: string | undefined;
 const fetchMock = vi.fn<typeof fetch>();
 const navigation = vi.hoisted(() => ({ router: { replace: vi.fn(), push: vi.fn() }, expireSession: vi.fn() }));
 
@@ -20,46 +21,58 @@ vi.mock("@/components/auth-provider", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-describe("fluxo de doações à carteira SocialTrade", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    window.sessionStorage.clear();
-    account = {
-      id: 1, full_name: "Pessoa doadora", username: "doadora", email: "doadora@example.test",
-      document: "90000001084", account_type: "person", role: "member", role_label: "Membro",
-      phone: null, responsible_title: "Pessoa doadora", registration_number: "123456",
-    };
-    fetchMock.mockReset();
-    solanaStatus = "pending";
-    fetchMock.mockImplementation(async (input) => {
-      const path = String(input);
-      if (path === "/api/solana-payments/quote") return jsonResponse({ brl_per_sol: "500", updated_at: Math.floor(Date.now() / 1000), expires_at: Math.floor(Date.now() / 1000) + 300, source: "CoinGecko" });
-      if (path === "/api/solana-payments/intents") return jsonResponse({
-        id: 77, target: "project", project_id: 12, cause_code: "education",
-        amount_lamports: 50_000_000, reference: "11111111111111111111111111111111",
-        recipient_address: "4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry",
-        payment_uri: "solana:4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry?amount=0.05&reference=11111111111111111111111111111111&label=SocialTrade&message=Doacao%20SocialTrade",
-        status: "pending", transaction_signature: null, expires_at: "2026-10-28T15:10:00+00:00",
-      });
-      if (path === "/api/solana-payments/intents/77/cancel") { solanaStatus = "cancelled"; return jsonResponse({ status: "cancelled" }); }
-      if (path === "/api/solana-payments/intents/77/verify") return jsonResponse({
-        id: 77, target: "project", project_id: 12, cause_code: "education",
-        amount_lamports: 50_000_000, reference: "11111111111111111111111111111111",
-        recipient_address: "4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry",
-        payment_uri: "solana:4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry?amount=0.05&reference=11111111111111111111111111111111&label=SocialTrade&message=Doacao%20SocialTrade",
-        status: solanaStatus, transaction_signature: solanaStatus === "confirmed" ? "5yM4signaturedeTeste" : null,
-        expires_at: "2026-10-28T15:10:00+00:00",
-      });
-      if (path === "/api/donations/mine") return jsonResponse([]);
-      if (path === "/api/public/projects") return jsonResponse([
-        { id: 12, name: "Projeto de teste", city: "Niterói", state: "RJ", areas: ["education"], pix_donations_available: true },
-        { id: 13, name: "Esporte para todos", city: "Rio de Janeiro", state: "RJ", areas: ["sports"], pix_donations_available: true },
-        { id: 14, name: "Projeto sem Pix", city: "Niterói", state: "RJ", areas: ["sports"], pix_donations_available: false },
-      ]);
-      return jsonResponse({ detail: "Rota inesperada" }, 404);
+function clusterField() {
+  return solanaCluster === undefined ? {} : { cluster: solanaCluster };
+}
+
+async function openSolPayment(user: ReturnType<typeof userEvent.setup>) {
+  await user.selectOptions(await screen.findByLabelText("Projeto social"), "12");
+  await user.click(await screen.findByRole("button", { name: /SOL · Solana Pay/ }));
+  await waitFor(() => expect(screen.getByLabelText("Valor da doação em SOL")).toBeEnabled());
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.sessionStorage.clear();
+  account = {
+    id: 1, full_name: "Pessoa doadora", username: "doadora", email: "doadora@example.test",
+    document: "90000001084", account_type: "person", role: "member", role_label: "Membro",
+    phone: null, responsible_title: "Pessoa doadora", registration_number: "123456",
+  };
+  fetchMock.mockReset();
+  solanaStatus = "pending";
+  solanaCluster = undefined;
+  fetchMock.mockImplementation(async (input) => {
+    const path = String(input);
+    if (path === "/api/solana-payments/quote") return jsonResponse({ brl_per_sol: "500", updated_at: Math.floor(Date.now() / 1000), expires_at: Math.floor(Date.now() / 1000) + 300, source: "CoinGecko", ...clusterField() });
+    if (path === "/api/solana-payments/intents") return jsonResponse({
+      id: 77, target: "project", project_id: 12, cause_code: "education",
+      amount_lamports: 50_000_000, reference: "11111111111111111111111111111111",
+      recipient_address: "4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry",
+      payment_uri: "solana:4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry?amount=0.05&reference=11111111111111111111111111111111&label=SocialTrade&message=Doacao%20SocialTrade",
+      status: "pending", transaction_signature: null, expires_at: "2026-10-28T15:10:00+00:00", ...clusterField(),
     });
-    vi.stubGlobal("fetch", fetchMock);
+    if (path === "/api/solana-payments/intents/77/cancel") { solanaStatus = "cancelled"; return jsonResponse({ status: "cancelled" }); }
+    if (path === "/api/solana-payments/intents/77/verify") return jsonResponse({
+      id: 77, target: "project", project_id: 12, cause_code: "education",
+      amount_lamports: 50_000_000, reference: "11111111111111111111111111111111",
+      recipient_address: "4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry",
+      payment_uri: "solana:4BwSYD8V8KffnCBYYdP4rRXiaRn55UMpUPMbgUzbVRry?amount=0.05&reference=11111111111111111111111111111111&label=SocialTrade&message=Doacao%20SocialTrade",
+      status: solanaStatus, transaction_signature: solanaStatus === "confirmed" ? "5yM4signaturedeTeste" : null,
+      expires_at: "2026-10-28T15:10:00+00:00", ...clusterField(),
+    });
+    if (path === "/api/donations/mine") return jsonResponse([]);
+    if (path === "/api/public/projects") return jsonResponse([
+      { id: 12, name: "Projeto de teste", city: "Niterói", state: "RJ", areas: ["education"], pix_donations_available: true },
+      { id: 13, name: "Esporte para todos", city: "Rio de Janeiro", state: "RJ", areas: ["sports"], pix_donations_available: true },
+      { id: 14, name: "Projeto sem Pix", city: "Niterói", state: "RJ", areas: ["sports"], pix_donations_available: false },
+    ]);
+    return jsonResponse({ detail: "Rota inesperada" }, 404);
   });
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+describe("fluxo de doações à carteira SocialTrade", () => {
 
   it("mantém as opções de pagamento sem mostrar o QR antes da seleção", async () => {
     render(<DonationsPage />);
@@ -200,12 +213,12 @@ describe("fluxo de doações à carteira SocialTrade", () => {
     expect(sol).toHaveValue("");
     expect(screen.getByRole("button", { name: "Visualizar QR Code" })).toBeDisabled();
     await user.type(brl, "25");
-    expect(screen.queryByText(/Utilização de outra rede pode causar perda permanente/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("sol-network-warning")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Visualizar QR Code" }));
     expect(fetchMock).toHaveBeenCalledWith("/api/solana-payments/intents", expect.objectContaining({ body: JSON.stringify({ amount_lamports: 50_000_000, target: "project", project_id: 12, cause_code: null }) }));
     expect(brl).toBeDisabled();
     expect(sol).toBeDisabled();
-    expect(screen.getByText(/Utilização de outra rede pode causar perda permanente/)).toBeVisible();
+    expect(screen.getByTestId("sol-network-warning")).toBeVisible();
   });
 
   it("bloqueia o QR sem cotação e permite tentar obter a cotação novamente", async () => {
@@ -440,5 +453,64 @@ describe("fluxo de doações à carteira SocialTrade", () => {
     expect(trigger).toBeDisabled();
     expect(screen.getByRole("tooltip")).toHaveTextContent(/Digite um valor válido em reais/);
     expect(fetchMock.mock.calls.filter(([url]) => String(url) === "/api/solana-payments/intents")).toHaveLength(0);
+  });
+});
+
+describe("rede Solana configurada na API", () => {
+  it("identifica a Devnet antes e durante a cobrança e abre o Explorer na Devnet", async () => {
+    solanaCluster = "devnet";
+    const user = userEvent.setup();
+    render(<DonationsPage />);
+
+    await openSolPayment(user);
+    expect(await screen.findByTestId("solana-devnet-notice")).toHaveTextContent("o SOL usado não tem valor");
+    await user.type(screen.getByRole("textbox", { name: "Valor da doação em SOL" }), "0,05");
+    await user.click(screen.getByRole("button", { name: "Visualizar QR Code" }));
+
+    const warning = await screen.findByTestId("sol-network-warning");
+    expect(warning).toHaveAttribute("data-cluster", "devnet");
+    expect(warning).toHaveTextContent("ATENÇÃO! Transação somente na rede Solana Devnet.");
+    expect(warning).toHaveTextContent("Não envie SOL real");
+    expect(warning).not.toHaveTextContent("Mainnet.");
+
+    solanaStatus = "confirmed";
+    const confirmed = await screen.findByTestId("sol-payment-confirmed", {}, { timeout: 5_000 });
+    expect(confirmed).toHaveTextContent("Pagamento confirmado na rede Solana Devnet");
+    expect(screen.getByRole("link", { name: "Ver transação no Solana Explorer" }))
+      .toHaveAttribute("href", "https://explorer.solana.com/tx/5yM4signaturedeTeste?cluster=devnet");
+  });
+
+  it("na Mainnet mantém o aviso de perda e o link do Explorer sem cluster de teste", async () => {
+    solanaCluster = "mainnet-beta";
+    const user = userEvent.setup();
+    render(<DonationsPage />);
+
+    await openSolPayment(user);
+    expect(screen.queryByTestId("solana-devnet-notice")).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Valor da doação em SOL" }), "0,05");
+    await user.click(screen.getByRole("button", { name: "Visualizar QR Code" }));
+
+    const warning = await screen.findByTestId("sol-network-warning");
+    expect(warning).toHaveAttribute("data-cluster", "mainnet-beta");
+    expect(warning).toHaveTextContent("ATENÇÃO! Transação somente na rede Solana Mainnet.");
+    expect(warning).toHaveTextContent("perda permanente do valor");
+    expect(warning).not.toHaveTextContent("SOL de teste");
+    expect(screen.queryByTestId("solana-devnet-notice")).not.toBeInTheDocument();
+
+    solanaStatus = "confirmed";
+    expect(await screen.findByTestId("sol-payment-confirmed", {}, { timeout: 5_000 })).toHaveTextContent("Pagamento confirmado na rede Solana Mainnet");
+    expect(screen.getByRole("link", { name: "Ver transação no Solana Explorer" }))
+      .toHaveAttribute("href", "https://explorer.solana.com/tx/5yM4signaturedeTeste");
+  });
+
+  it("sem cluster informado trata a cobrança como Devnet, nunca como Mainnet", async () => {
+    const user = userEvent.setup();
+    render(<DonationsPage />);
+
+    await openSolPayment(user);
+    expect(screen.queryByTestId("solana-devnet-notice")).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Valor da doação em SOL" }), "0,05");
+    await user.click(screen.getByRole("button", { name: "Visualizar QR Code" }));
+    expect(await screen.findByTestId("sol-network-warning")).toHaveAttribute("data-cluster", "devnet");
   });
 });

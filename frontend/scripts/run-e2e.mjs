@@ -31,6 +31,9 @@ const env = {
   // para verificar o fluxo público de demonstração sem expor contas reais.
   SOCIALTRADE_DEMO_USERS: "true",
   SOCIALTRADE_TOKEN_SECRET: "isolated-e2e-secret-not-for-production",
+  // O E2E nunca aponta para a mainnet; a RPC vazia usa o endpoint padrão da devnet.
+  SOCIALTRADE_SOLANA_CLUSTER: "devnet",
+  SOCIALTRADE_SOLANA_RPC_URL: "",
   PYTHON_DOTENV_DISABLED: "1",
   PYTHONDONTWRITEBYTECODE: "1",
   NEXT_TELEMETRY_DISABLED: "1",

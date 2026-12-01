@@ -21,6 +21,7 @@ export default defineConfig({
         "src/components/auth/login-form.tsx",
         "src/lib/api.ts",
         "src/lib/catalog.ts",
+        "src/lib/donations.ts",
       ],
     },
   },

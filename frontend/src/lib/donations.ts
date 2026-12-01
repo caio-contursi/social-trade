@@ -1,3 +1,25 @@
+export type SolanaCluster = "devnet" | "mainnet-beta";
+
+/**
+ * Interpreta o cluster informado pela API. Qualquer valor que não seja exatamente
+ * "mainnet-beta" é tratado como devnet: rotular a devnet como mainnet induziria o envio
+ * de SOL real a um pagamento que nunca seria conciliado.
+ */
+export function normalizeSolanaCluster(value: unknown): SolanaCluster {
+  return value === "mainnet-beta" ? "mainnet-beta" : "devnet";
+}
+
+export function solanaClusterLabel(cluster: SolanaCluster): string {
+  return cluster === "mainnet-beta" ? "Mainnet" : "Devnet";
+}
+
+/** Link do Solana Explorer para a transação, sempre no cluster em que ela foi conciliada. */
+export function solanaExplorerTransactionUrl(signature: string, cluster: SolanaCluster): string {
+  const url = new URL(`https://explorer.solana.com/tx/${encodeURIComponent(signature)}`);
+  if (cluster !== "mainnet-beta") url.searchParams.set("cluster", cluster);
+  return url.toString();
+}
+
 export function parseDonationAmount(value: string): number | null {
   const normalized = value.trim().replace(",", ".");
   const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(normalized);
