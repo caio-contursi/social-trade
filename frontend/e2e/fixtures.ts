@@ -50,6 +50,12 @@ export async function login(page: Page, document = donorDocument, kind: "donor" 
 }
 
 export async function openWorkspaceMenu(page: Page) {
+  // O cabeçalho do painel só aparece depois que a sessão carrega. isVisible() não
+  // espera: consultado antes disso, devolveria false e o menu móvel ficaria fechado.
+  await expect(page.getByRole("link", { name: "Abrir minha conta" })).toBeVisible();
   const toggle = page.getByRole("button", { name: "Abrir menu do painel" });
-  if (await toggle.isVisible()) await toggle.click();
+  if (await toggle.isVisible()) {
+    await toggle.click();
+    await expect(page.getByRole("dialog").getByRole("navigation", { name: "Navegação do painel" })).toBeVisible();
+  }
 }

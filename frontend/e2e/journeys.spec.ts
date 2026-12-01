@@ -790,6 +790,19 @@ test("navegação móvel funciona por teclado e página não transborda", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
+test("menu móvel do painel abre mesmo quando o painel demora a carregar após o login", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Fluxo específico do menu móvel do painel.");
+  // A URL já é /painel enquanto o conteúdo ainda carrega; o menu só pode ser aberto depois.
+  await page.route((url) => url.pathname.startsWith("/painel"), async (route) => {
+    await new Promise((accept) => setTimeout(accept, 1500));
+    await route.continue();
+  });
+  await login(page, "90000001000129", "project", "SocialTrade123!");
+  await openWorkspaceMenu(page);
+  const menu = page.getByRole("dialog").getByRole("navigation", { name: "Navegação do painel" });
+  await expect(menu.getByRole("link", { name: "Meu projeto", exact: true })).toBeVisible();
+});
+
 test("páginas públicas e administração do projeto cabem na tela móvel", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Verificação de layout em viewport móvel.");
   const expectNoHorizontalOverflow = async () => {

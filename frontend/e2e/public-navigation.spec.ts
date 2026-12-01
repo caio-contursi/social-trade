@@ -9,6 +9,22 @@ test("acesso direto à descoberta mantém os projetos dentro da tela", async ({ 
   await expect.poll(() => page.locator(".discovery-viewport").evaluate((element) => element.scrollLeft)).toBe(0);
 });
 
+test.describe("antes da hidratação", () => {
+  test("acesso direto à descoberta já chega do servidor com os projetos visíveis", async ({ page }) => {
+    // Sem os bundles do React a página nunca hidrata; os scripts inline do streaming
+    // continuam rodando e trocam o carregamento pelo HTML renderizado no servidor.
+    await page.route(/\/_next\/static\/.+\.js(\?|$)/, (route) => route.abort());
+    await page.goto("/?explorar=projetos#projetos");
+    const panel = page.locator("[data-projects-panel]");
+    await expect(page.locator(".discovery-viewport")).toHaveAttribute("data-exploring", "true");
+    await expect(page.getByRole("heading", { name: "Projetos encontrados", exact: true })).toBeVisible();
+    await expect(panel.locator("article").first()).toBeVisible();
+    expect(Math.round((await panel.boundingBox())!.x)).toBe(0);
+    await expect(page.getByRole("heading", { name: /Apoiar uma causa/ })).toBeHidden();
+    await expect(page.locator("#quem-somos")).toBeHidden();
+  });
+});
+
 test("chave de tema alterna entre claro e escuro e conserva a escolha", async ({ page }) => {
   await page.goto("/");
   const toggle = page.getByRole("switch", { name: "Tema escuro" });
