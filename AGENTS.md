@@ -71,3 +71,5 @@ Antes de declarar uma feature concluída:
 A CI em `.github/workflows/testes.yml` executa os testes em pushes e pull requests. Ela não comprova, sozinha, que cada nova feature recebeu testes adequados; essa correspondência também deve ser revisada no diff.
 
 Use commits focados, em português, no padrão Conventional Commits, por exemplo `feat(perfil): permite atualizar a apresentação do projeto` e `test(perfil): cobre atualização e permissões do perfil`. Código e testes podem estar em commits separados, desde que integrem a mesma entrega.
+
+Não credite ferramentas de IA ou agentes em nenhuma parte do histórico: commits, mensagens, autoria, trailers como `Co-Authored-By`, links de sessão, descrições de PR e nomes de branch não devem mencionar o agente usado. Use a identidade git do mantenedor e nomes de branch descritivos, como `feat/solana-devnet`.
